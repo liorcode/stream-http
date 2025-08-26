@@ -139,6 +139,39 @@ test('Test relative path in url', function(t) {
 	t.end()
 })
 
+test('charset detection from content-type header', function (t) {
+	// Test that charset is correctly extracted from content-type header
+	// This test should FAIL until we fix the rawHeaders bug
+	
+	var IncomingMessage = http.IncomingMessage
+	var capability = require('../../lib/capability')
+	
+	// Mock xhr that returns content-type with charset
+	var mockXhr = {
+		responseURL: 'http://example.com/test',
+		status: 200,
+		statusText: 'OK',
+		getAllResponseHeaders: function() {
+			return 'Content-Type: text/html; charset=utf-8\r\nX-Custom-Header: test\r\n'
+		}
+	}
+	
+	// Force the buggy code path
+	var originalOverrideMimeType = capability.overrideMimeType
+	capability.overrideMimeType = false
+	
+	// Create response - this should extract charset from content-type
+	var response = new IncomingMessage(mockXhr, null, 'text', function() {})
+	
+	// This will currently FAIL because the bug causes charset to be 'x-user-defined'
+	t.equal(response._charset, 'utf-8', 'charset should be extracted from content-type header')
+	
+	// Restore original capability
+	capability.overrideMimeType = originalOverrideMimeType
+	
+	t.end()
+})
+
 test('Cleanup', function (t) {
 	delete global.location
 	delete global.XMLHttpRequest
